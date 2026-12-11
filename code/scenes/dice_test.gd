@@ -527,6 +527,10 @@ func _ready() -> void:
 	all_pass = _check_i17_reward_layout(lines) and all_pass
 
 	lines.append("")
+	lines.append("[대형 기획 17 감독 캡처 검수: 캐릭터 선택 — 최소 글자 11px, 잠긴 시작 스킬 자물쇠, 목록·시작 스킬 글자 안 잘림(실제 글꼴 폭), 목록 끝선 = 패널 끝선, 던전 입장 아래 여백, 고유 능력 없음 빈 원 제거]")
+	all_pass = _check_i17_character_select(lines) and all_pass
+
+	lines.append("")
 	lines.append("[Q-11: 몬스터 도감 — 격자 카드 수==MonsterCatalog 전체 수, 격자/상세 뷰의 '원화/표정 n/5' 입고 현황이 실제 파일 존재(user:// 합성 에셋)와 일치, 계열/티어 필터가 실제 버튼 클릭으로 카드 수를 정확히 거르는지, 상세 뷰 표정 전환이 실제 렌더 픽셀을 바꾸는지(미입고 표정은 버튼 disabled로 전환 불가), 실제 InputEventKey 주입으로 필터 행->격자->상세 표정 버튼까지 방향키 이동 검증]")
 	all_pass = (await _check_q11_monster_codex(lines)) and all_pass
 
@@ -15002,4 +15006,79 @@ func _check_i17_reward_layout(lines: PackedStringArray) -> bool:
 	var ok: bool = no_overlap and bottom_gap >= 8.0 and aligned and toggle_hidden and toggle_back and wolf_ok
 	lines.append("  보상 프레임 오른쪽 끝 %.0f vs 몬스터 패널 x %.0f 겹침 없음=%s, 버튼 줄 아래 여백 %.0fpx(기대 >= 8), 버튼-카드 열 정렬=%s, 두 카드 높이 같음=%s, 보상 중 상단 커스터마이징 숨김=%s/닫으면 복귀=%s, 늑대 크롭이 얼굴(0.28,0.25) 포함=%s -> %s" % [
 		frame_rect.end.x, monster_x, no_overlap, bottom_gap, aligned, same_h, toggle_hidden, toggle_back, wolf_ok, "OK" if ok else "FAIL"])
+	return ok
+
+
+## [대형 기획 17] 감독 캡처 검수 — 캐릭터 선택 ①②③④⑤⑦(⑥ HP 바는 UIKit.DECOR_SKIN_ENABLED로 처리).
+func _check_i17_character_select(lines: PackedStringArray) -> bool:
+	var ok := true
+	var probe := Label.new()
+	add_child(probe)
+	var font: Font = probe.get_theme_font("font")
+	remove_child(probe)
+	probe.free()
+	# ③ 글자 잘림: 목록 이름표(12px)와 시작 스킬 요약(11px)이 실제 글꼴 폭으로 칸 안에 들어가는지.
+	var list_budget := 190.0
+	var worst_list := ""
+	var worst_list_w := 0.0
+	for p in CharacterProfiles.PROFILES:
+		var t := CharacterProfiles.gimmick_list_label(String(p.get("gimmick", "")))
+		var w := font.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x
+		if w > worst_list_w:
+			worst_list_w = w
+			worst_list = t
+	var cs_script = load("res://code/scenes/character_select.gd")
+	var summary_budget: float = cs_script.STARTING_SKILL_SLOT_WIDTH - 16.0
+	var worst_sum := ""
+	var worst_sum_w := 0.0
+	var missing := 0
+	for s in SkillPool.STARTING_SKILLS:
+		if not s.has("summary"):
+			missing += 1
+			continue
+		var w2 := font.get_string_size(String(s["summary"]), HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x
+		if w2 > worst_sum_w:
+			worst_sum_w = w2
+			worst_sum = s["summary"]
+	var fit_ok: bool = worst_list_w <= list_budget and worst_sum_w <= summary_budget and missing == 0
+	ok = fit_ok and ok
+	lines.append("  ③ 목록 이름표 최대 폭 %.0fpx('%s', 기대 <= %.0f), 시작 스킬 요약 최대 폭 %.0fpx('%s', 기대 <= %.0f), 요약 없는 시작 스킬 %d개 -> %s" % [
+		worst_list_w, worst_list, list_budget, worst_sum_w, worst_sum, summary_budget, missing, "OK" if fit_ok else "FAIL"])
+	# 실제 화면 인스턴스: ① 글자 크기, ② 자물쇠 위치, ④ 목록 끝선, ⑤ 버튼 여백, ⑦ 빈 원.
+	var scene = load("res://code/scenes/character_select.tscn").instantiate()
+	add_child(scene)
+	var min_font := 99
+	for tag in scene._rarity_tag_by_skill_id.values():
+		min_font = min(min_font, (tag as Label).get_theme_font_size("font_size"))
+	var font_ok: bool = min_font >= 11 and cs_script.DICE_CHIP_SIZE * 0.42 >= 11.0
+	ok = font_ok and ok
+	lines.append("  ① 등급 태그 최소 %dpx, 능력치 칩 숫자 %dpx (기대 >= 11) -> %s" % [min_font, max(10, int(cs_script.DICE_CHIP_SIZE * 0.42)), "OK" if font_ok else "FAIL"])
+	var lock_ok: bool = not scene._lock_badge_by_skill_id.is_empty()
+	for lb in scene._lock_badge_by_skill_id.values():
+		var badge := lb as Control
+		var area := badge.get_parent() as Control
+		var c := badge.position + badge.size / 2.0
+		var half: float = cs_script.STARTING_SKILL_ICON_SIZE / 2.0
+		var center_ok: bool = badge.size.x > 0.0 and absf(c.x - half) < 0.5 and absf(c.y - half) < 0.5
+		lock_ok = lock_ok and center_ok and area != null
+	ok = lock_ok and ok
+	lines.append("  ② 잠긴 시작 스킬 %d장 자물쇠가 아이콘 영역 정중앙(크기>0) -> %s" % [scene._lock_badge_by_skill_id.size(), "OK" if lock_ok else "FAIL"])
+	var list_top: float = (scene.get_node("CardsContainer") as Control).offset_top
+	var list_bottom: float = list_top + scene.cards_container.custom_minimum_size.y
+	var list_ok: bool = absf(list_bottom - (list_top + cs_script.CARDS_LIST_HEIGHT)) < 0.5 and absf(list_bottom - 672.0) < 0.5
+	ok = list_ok and ok
+	var btn_gap: float = 720.0 - scene.start_button.offset_bottom
+	var btn_ok: bool = btn_gap >= 8.0 and scene.start_button.offset_top > list_bottom
+	ok = btn_ok and ok
+	lines.append("  ④ 카드 목록 끝 y=%.0f(기대 672, 원화·상세 패널과 같음) -> %s / ⑤ 던전 입장 아래 여백 %.0fpx(기대 >= 8, 위쪽 패널과 안 겹침) -> %s" % [
+		list_bottom, "OK" if list_ok else "FAIL", btn_gap, "OK" if btn_ok else "FAIL"])
+	scene._on_card_selected("novice")
+	var icon_hidden: bool = not scene._detail_skill_icon.visible
+	scene._on_card_selected("berserker")
+	var icon_back: bool = scene._detail_skill_icon.visible
+	var icon_ok: bool = icon_hidden and icon_back
+	ok = icon_ok and ok
+	lines.append("  ⑦ 고유 능력 '없음'(견습 모험가) 아이콘 숨김=%s, 능력 있는 캐릭터(광전사)는 보임=%s -> %s" % [icon_hidden, icon_back, "OK" if icon_ok else "FAIL"])
+	remove_child(scene)
+	scene.free()
 	return ok

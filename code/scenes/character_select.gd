@@ -38,6 +38,10 @@ extends Node2D
 const CARD_WIDTH := 280.0
 const CARD_HEIGHT := 56.0
 const CARD_GAP := 12.0
+## [대형 기획 17] 캐릭터 선택 ④: 목록 하단(≈648)이 원화·상세 패널 하단(676)과 달랐다 — 카드 목록 전체
+## 높이를 이 값(y 100 -> 672, DetailPanelContainer 하단)으로 맞춰 남는 높이를 카드마다 고르게 나눠 준다.
+const CARDS_LIST_HEIGHT := 572.0
+const CARDS_LIST_GAP := 4.0
 ## FACE_THUMB_SIZE: 좌측 목록의 정사각 얼굴 썸네일 한 변(K-2). CharacterArt.load_face_thumb()
 ## (face_neutral.png 또는 full.png 얼굴 크롭)을 이 크기로 그대로 채워 넣고, 원화가 전혀
 ## 없으면 같은 칸에 도형 플레이스홀더를 축소해 넣는다(PORTRAIT_SCALE_COMPACT).
@@ -115,7 +119,7 @@ const STARTING_SKILL_LOCK_BADGE_SIZE := 20.0
 ## N-4(2026-10-15 [대형 기획 14]): 주사위 줄의 ShapeDieChip 한 칸 크기/간격 + 라벨
 ## ("공격"/"방어"/"이벤트") 고정 폭. MAX_DICE(=6)개가 한 줄에 다 들어가도(6*(26+4)-4=176)
 ## + 라벨(44) + 여유가 SECTION_BODY_WRAP_WIDTH(372) 예산을 넉넉히 넘지 않는다.
-const DICE_CHIP_SIZE := 26.0
+const DICE_CHIP_SIZE := 30.0  # [대형 기획 17] 캐릭터 선택 ①: 26이면 칩 숫자가 10px(최소 11px 미만) — 30으로 12px
 const DICE_CHIP_GAP := 4.0
 const DICE_ROW_LABEL_WIDTH := 44.0
 
@@ -235,6 +239,8 @@ var _starting_skill_slot_buttons: Array[Button] = []
 ## Label). _rebuild_starting_skill_slots()가 매번 비우고 다시 채운다(테스트가 "플래그가
 ## 아니라 실제로 렌더된 텍스트"를 검증할 수 있게 공개).
 var _rarity_tag_by_skill_id: Dictionary = {}
+## [대형 기획 17] ② — 잠긴 시작 스킬 카드의 자물쇠(skill_id -> LockIcon). dice_test가 실제 위치를 잰다.
+var _lock_badge_by_skill_id: Dictionary = {}
 
 
 func _ready() -> void:
@@ -327,6 +333,18 @@ func _build_cards() -> void:
 		y += card_height + CARD_GAP
 		_card_panels[profile["id"]] = card
 		card_controls.append(card)
+	# ④: 남는 높이를 카드마다 나눠 목록 끝선을 CARDS_LIST_HEIGHT에 맞춘다(넘치면 그대로 스크롤).
+	# 실제 카드 최소 높이는 레이아웃 후에야 확정돼 동기 계산값과 어긋났다(카드가 겹쳐 간격이 줄고 끝선이
+	# 들쭉날쭉). 목록 높이를 카드 수로 나눈 고정 칸에 카드를 놓아 끝선이 항상 CARDS_LIST_HEIGHT가 되게 한다.
+	if not card_controls.is_empty():
+		var slot := (CARDS_LIST_HEIGHT + CARDS_LIST_GAP) / card_controls.size()
+		var yy := 0.0
+		for card in card_controls:
+			card.position.y = yy
+			card.size.y = slot - CARDS_LIST_GAP
+			card.custom_minimum_size.y = slot - CARDS_LIST_GAP
+			yy += slot
+		y = yy - CARDS_LIST_GAP + CARD_GAP
 	cards_container.custom_minimum_size = Vector2(CARD_WIDTH, max(0.0, y - CARD_GAP))
 
 	_refresh_selection_highlight()
@@ -402,7 +420,7 @@ func _make_card(profile: Dictionary) -> CharacterCardPanel:
 	# 한 줄 기믹 라벨(K-2) — GIMMICK_LABELS의 짧은 이름표를 그대로 재사용, 한 줄로
 	# 잘려도(text_overrun) 상세 패널에서 전체 설명을 볼 수 있으니 괜찮다.
 	var gimmick_label := Label.new()
-	gimmick_label.text = CharacterProfiles.gimmick_label(String(profile.get("gimmick", "")))
+	gimmick_label.text = CharacterProfiles.gimmick_list_label(String(profile.get("gimmick", "")))
 	gimmick_label.add_theme_font_size_override("font_size", 12)
 	gimmick_label.add_theme_color_override("font_color", Color(0.62, 0.62, 0.65))
 	gimmick_label.clip_text = true
@@ -601,7 +619,7 @@ func _build_header_section() -> void:
 func _build_stats_section() -> void:
 	var body := _make_section("능력치")
 	var dice_rows := VBoxContainer.new()
-	dice_rows.add_theme_constant_override("separation", 6)
+	dice_rows.add_theme_constant_override("separation", 2)  # [대형 기획 17] ①로 칩이 26->30px 커진 만큼 줄 간격을 줄여 패널 높이 유지
 	body.add_child(dice_rows)
 
 	_detail_attack_dice_row = _make_dice_row(dice_rows, "공격")
@@ -985,6 +1003,9 @@ func _refresh_detail_panel() -> void:
 	# 공유해도 충돌하지 않는다.
 	_detail_skill_icon.skill_id = gimmick
 	_detail_skill_icon.tint = CharacterTheme.ui_palette(_selected_id)["accent"]
+	# [대형 기획 17] 캐릭터 선택 ⑦: 고유 능력이 "없음"(gimmick 빈 문자열)이면 SkillIcon이 빈 원만
+	# 그려 의미 없는 장식처럼 보였다 — 아이콘을 숨긴다.
+	_detail_skill_icon.visible = gimmick != ""
 	_detail_ability_name_label.text = _ability_short_name(gimmick)
 	# Q-3(9): 글자 수로 자르던 방식 대신 캐릭터별로 짧게 손으로 쓴 ability_summary를
 	# 그대로 보여준다(말줄임 없음). 전체 문장(concept)은 여전히 tooltip으로 볼 수 있다.
@@ -1012,6 +1033,7 @@ func _rebuild_starting_skill_slots() -> void:
 		_starting_skill_container.remove_child(c)
 		c.queue_free()
 	_rarity_tag_by_skill_id.clear()
+	_lock_badge_by_skill_id.clear()
 
 	var candidates := SkillPool.starting_skills_for_character(_selected_id)
 	RunState.chosen_starting_skill_id = _valid_or_default_starting_skill_id(_selected_id, RunState.chosen_starting_skill_id, candidates)
@@ -1196,7 +1218,7 @@ func _make_starting_skill_slot(skill: Dictionary, unlocked: bool, slot_index: in
 	# 그 위에(z-order 상 나중 자식이 위) 그려진다.
 	var rarity_tag := Label.new()
 	rarity_tag.text = SkillPool.rarity_label(rarity)
-	rarity_tag.add_theme_font_size_override("font_size", 8)
+	rarity_tag.add_theme_font_size_override("font_size", 11)  # [대형 기획 17] ①: 8px -> 최소 11px
 	rarity_tag.add_theme_color_override("font_color", rarity_color if unlocked else Color(0.55, 0.55, 0.55))
 	rarity_tag.set_anchors_preset(Control.PRESET_TOP_LEFT)
 	rarity_tag.position = Vector2(4, 2)
@@ -1205,10 +1227,26 @@ func _make_starting_skill_slot(skill: Dictionary, unlocked: bool, slot_index: in
 	_rarity_tag_by_skill_id[skill["id"]] = rarity_tag
 
 	if not unlocked:
+		# [대형 기획 17] 캐릭터 선택 ②: 자물쇠가 사라져 보였다 — PRESET_BOTTOM_RIGHT에 오프셋 0이라
+		# 크기 0짜리가 아이콘 영역 오른쪽 아래 바깥으로 그려졌다. 아이콘 한가운데에 어두운 원
+		# 받침과 함께 올려 "고를 수 없음"이 한눈에 보이게 한다.
+		var lock_backdrop := Panel.new()
+		var backdrop_style := StyleBoxFlat.new()
+		backdrop_style.bg_color = Color(0.05, 0.05, 0.07, 0.82)
+		backdrop_style.set_corner_radius_all(int(STARTING_SKILL_LOCK_BADGE_SIZE))
+		lock_backdrop.add_theme_stylebox_override("panel", backdrop_style)
+		lock_backdrop.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var backdrop_size := STARTING_SKILL_LOCK_BADGE_SIZE + 10.0
+		lock_backdrop.custom_minimum_size = Vector2(backdrop_size, backdrop_size)
+		lock_backdrop.size = Vector2(backdrop_size, backdrop_size)
+		lock_backdrop.position = Vector2.ONE * (STARTING_SKILL_ICON_SIZE - backdrop_size) / 2.0
+		icon_area.add_child(lock_backdrop)
 		var lock_badge := LockIcon.new()
 		lock_badge.custom_minimum_size = Vector2(STARTING_SKILL_LOCK_BADGE_SIZE, STARTING_SKILL_LOCK_BADGE_SIZE)
-		lock_badge.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+		lock_badge.size = Vector2(STARTING_SKILL_LOCK_BADGE_SIZE, STARTING_SKILL_LOCK_BADGE_SIZE)
+		lock_badge.position = Vector2.ONE * (STARTING_SKILL_ICON_SIZE - STARTING_SKILL_LOCK_BADGE_SIZE) / 2.0
 		icon_area.add_child(lock_badge)
+		_lock_badge_by_skill_id[skill["id"]] = lock_badge
 		button.tooltip_text = SkillPool.unlock_requirement(_selected_id, slot_index)["text"]
 
 	var name_label := Label.new()
@@ -1224,14 +1262,16 @@ func _make_starting_skill_slot(skill: Dictionary, unlocked: bool, slot_index: in
 	# 선택/미리보기 시 아래 설명 줄에도 전체 문장이 뜸, _update_starting_skill_description
 	# 참고). 둘 다 한 줄(말줄임)로 잘라 슬롯 폭(STARTING_SKILL_SLOT_WIDTH)을 넘지 않게 한다.
 	if unlocked:
-		var summary_text: String = String(skill.get("description", ""))
+		# [대형 기획 17] ③: 긴 설명을 한 줄로 자르면 "…"로 끝났다 — 카드 폭에 맞춘 짧은 요약
+		# (SkillPool STARTING_SKILLS "summary")을 쓰고, 없을 때만 설명으로 폴백.
+		var summary_text: String = String(skill.get("summary", skill.get("description", "")))
 		if summary_text != "":
 			var summary_label := Label.new()
 			summary_label.text = summary_text
 			summary_label.clip_text = true
 			summary_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 			summary_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-			summary_label.add_theme_font_size_override("font_size", 10)
+			summary_label.add_theme_font_size_override("font_size", 11)
 			summary_label.add_theme_color_override("font_color", Color(0.72, 0.72, 0.75))
 			summary_label.custom_minimum_size = Vector2(STARTING_SKILL_SLOT_WIDTH - 16.0, 0)
 			content.add_child(summary_label)
@@ -1241,7 +1281,7 @@ func _make_starting_skill_slot(skill: Dictionary, unlocked: bool, slot_index: in
 		cond_label.clip_text = true
 		cond_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		cond_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		cond_label.add_theme_font_size_override("font_size", 10)
+		cond_label.add_theme_font_size_override("font_size", 11)
 		cond_label.add_theme_color_override("font_color", Color(0.82, 0.68, 0.3))
 		cond_label.custom_minimum_size = Vector2(STARTING_SKILL_SLOT_WIDTH - 16.0, 0)
 		content.add_child(cond_label)
@@ -1408,8 +1448,8 @@ func _refresh_selection_highlight() -> void:
 		style.set_corner_radius_all(8)
 		style.content_margin_left = 12
 		style.content_margin_right = 12
-		style.content_margin_top = 12
-		style.content_margin_bottom = 12
+		style.content_margin_top = 8  # [대형 기획 17] ④: 12면 카드 최소 높이 72px로 고정 칸(64.5)을 넘어 목록 끝선이 밀림
+		style.content_margin_bottom = 8
 		if id == _selected_id:
 			style.bg_color = Color(0.22, 0.19, 0.08, 0.95)
 			style.border_color = Color(0.85, 0.68, 0.25)

@@ -7,6 +7,39 @@
 
 ---
 
+- [처리됨 - 2026-10-16] 2026-10-16 [미니 기획 ART-3] 스킬 아이콘 원화가 흰 사각형으로
+  그려짐 (아트 스레드 "ProjectD Art"에서 전달, 우선순위 높음).
+  현상: `resources/skills/` 37종 입고(커밋 196f0a2) 후 스킬 도감 등에서 원화 대신 흰
+  사각형. 원인: `skill_icon.gd` `_draw()`가 매번 `_external_texture()`로 ImageTexture를
+  새로 만들어 지역 변수로만 쥔 채 `draw_texture_rect()` → 함수 종료 시 텍스처 해제(RefCounted)
+  → 기록된 RID 무효 → 흰색.
+
+  → **완료(2026-10-16)**. 리포트가 제안한 수정안을 그대로 적용 — ① `_external_texture()`가
+  텍스처를 멤버 변수(`_cached_external_texture`/`_cached_external_path`)로 캐시해 노드
+  생명주기 동안 살아있게 한다(RID 무효화 원인 제거). 단, 파일 존재 여부는 매 호출마다
+  가볍게 다시 확인해 dice_test.gd의 user:// 임시 경로 시나리오("같은 skill_id/base_dir인
+  채로 파일이 생기거나 사라짐")가 그대로 즉시 반영되도록 함 — 비싼 디코드만 경로가 실제로
+  바뀌었을 때로 제한. ② `load_external_art()`가 production 경로(`base_dir ==
+  EXTERNAL_ART_DIR`)에서는 `character_art.gd`의 `load_face()`와 같은 패턴으로
+  `ResourceLoader.exists()`+`load()`를 쓰도록 바꿨다(.import된 리소스를 export 안전하게
+  읽음). user:// 테스트 경로는 기존 FileAccess+Image.load() 그대로 유지. `dice_test.gd`의
+  "운영 경로 deep_breath 없음 → null" 가정(리포트가 지적한 부분, 세션 초반에 이미 한 번
+  발견해 고쳤던 부분)도 존재하지 않는 id로 바꿔 "없음→null" 계약만 검증하고, 실제 입고된
+  deep_breath로는 "있으면 로드됨" end-to-end를 별도로 검증하도록 정리했다.
+  `bash scripts/qa_shot.sh dice_test` 전체 PASS(기존 `_check_k4c_skill_icon_external_art()`의
+  "없음→있음→없음" 전환 시나리오가 캐시와 함께도 안 깨짐을 확인). 셀프 피드백:
+  `qa_out/art3_skill_codex_check.png`(원래 버그가 보고됐던 스킬 도감 화면)를 직접 읽어
+  확장/정예/임기응변/심호흡/여분 전부 흰 사각형이 아니라 실제 아이콘 아트로 보임을 확인.
+  덤으로 `resources/backgrounds/`·`resources/ui/icon/` 반영도 dungeon_map/combat/shop/
+  event 4개 화면 캡처로 전부 정상 렌더됨을 확인해 STATUS.md "알려진 이슈"의 관련 항목을
+  제거했다. `resources/`·`docs/art/`는 읽기만 했고(아트 스레드가 이미 커밋한 자산을 그대로
+  읽어 검증만 함) 전투 규칙/밸런스는 건드리지 않았다. docs/STATUS.md 완료 기록(217) 참고.
+
+
+*(이보다 오래된 "처리됨" 항목은 `docs/INBOX_ARCHIVE.md`에 보관돼 있음 — 이 파일에는
+최근 12개만 유지해 매 이터레이션 읽기 비용을 줄임. 2026-11-09 [대형 기획 18] 처리로 13개가
+된 직후 가장 오래된 1개("[미니 기획 ART-1] 원화 적용에 따른 개선")를 그리로 옮겼다.)*
+
 - [처리됨 - 2026-10-16] 2026-10-06 [미니 기획 ART-1] 원화 적용에 따른 개선 (아트
   스레드 "ProjectD Art"에서 전달) — ART-1a → ART-1b → ART-1c 전부 완료.
   배경: 캐릭터 선택 화면에 전신 원화 4장(견습 모험가/광전사/수호자/폭발병)이 적용됨

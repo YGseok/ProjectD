@@ -50,9 +50,9 @@ offset_bottom = 672.0
 
 [node name="StartButton" type="Button" parent="."]
 offset_left = 470.0
-offset_top = 686.0
+offset_top = 682.0
 offset_right = 810.0
-offset_bottom = 716.0
+offset_bottom = 712.0
 text = "던전 입장"
 
 [node name="MonsterCodexButton" type="Button" parent="."]

@@ -94,6 +94,17 @@ extends RefCounted
 ## 반영)에서 "보유 스킬" 줄에 쓸 짧은 이름표. gimmick 필드 값(위 주석 참고) ->
 ## 사람이 읽는 짧은 이름. "desc"의 긴 서술형 설명과 별개로, 목록에서 한눈에 훑어볼
 ## 짧은 라벨이 필요해 추가했다.
+## [대형 기획 17] 캐릭터 선택 ③: 왼쪽 캐릭터 목록 한 줄(폭 약 200px, 12px)에 들어가도록 줄인 이름표.
+## GIMMICK_LABELS를 그대로 쓰면 수호자·폭발병·주술사·매혹사·곡예사가 "…"로 잘렸다. 전체 문장은
+## 상세 패널(고유 능력)에 그대로 있다. 없는 키는 GIMMICK_LABELS로 폴백.
+const GIMMICK_LIST_LABELS := {
+	"fixed_defense_die": "고정 방어 (방어 1개 고정값)",
+	"explosive_stack": "폭발 스택 (최댓값 3회 → D20)",
+	"guard_stack": "수호 스택 (최댓값 3회 → D20)",
+	"charm_flip": "매혹 (최저값 1개 → 최댓값)",
+	"juggle_swap": "저글링 (공격·방어 1개 맞교환)",
+}
+
 const GIMMICK_LABELS := {
 	"": "없음 (표준 다이스)",
 	"min_max_only": "극단 (Min/Max 전용, 중간값 없음)",
@@ -235,6 +246,10 @@ static func get_profile(id: String) -> Dictionary:
 ## gimmick 필드 값 -> GIMMICK_LABELS의 짧은 사람 읽기용 이름표. 모르는 값이 들어오면
 ## (새 기믹을 추가하고 라벨을 깜빡한 경우) 원래 문자열을 그대로 반환해 완전히
 ## 빈 화면이 되는 대신 최소한 뭔가는 보이게 한다.
+static func gimmick_list_label(gimmick: String) -> String:
+	return GIMMICK_LIST_LABELS.get(gimmick, gimmick_label(gimmick))
+
+
 static func gimmick_label(gimmick: String) -> String:
 	return GIMMICK_LABELS.get(gimmick, gimmick)
 

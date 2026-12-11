@@ -1193,6 +1193,7 @@ const UPGRADE_SKILLS: Array[Dictionary] = [
 const STARTING_SKILLS: Array[Dictionary] = [
 	{
 		"id": "start_aggro",
+		"summary": "공격 우세: 공격 +1",
 		"name": "맹공",
 		"description": "공격 다이스 개수가 방어 다이스 개수보다 많으면, 공격 다이스 결과값 전체가 +1 된다 (상한: 각 다이스 면 개수).",
 		# 2026-10-15 [대형 기획 14] N-5(a): 곡예사가 "이벤트 특화 클래스"로 재편되면서
@@ -1209,6 +1210,7 @@ const STARTING_SKILLS: Array[Dictionary] = [
 	},
 	{
 		"id": "start_wall",
+		"summary": "방어 우세: 방어 +1",
 		"name": "철벽",
 		"description": "방어 다이스 개수가 공격 다이스 개수보다 많으면, 방어 다이스 결과값 전체가 +1 된다 (상한: 각 다이스 면 개수).",
 		"character_ids": ["guardian", "shieldbearer"],
@@ -1221,6 +1223,7 @@ const STARTING_SKILLS: Array[Dictionary] = [
 	},
 	{
 		"id": "start_expand",
+		"summary": "8개 이상: 전체 +1",
 		"name": "확장",
 		"description": "공격+방어 다이스 합계가 8개 이상이면, 공격/방어 다이스 결과값 전체가 +1 된다 (상한: 각 다이스 면 개수).",
 		"character_ids": ["novice", "explosive", "enchantress"],
@@ -1233,6 +1236,7 @@ const STARTING_SKILLS: Array[Dictionary] = [
 	},
 	{
 		"id": "start_lean",
+		"summary": "7개 이하: 전체 +1",
 		"name": "정예",
 		"description": "공격+방어 다이스 합계가 7개 이하로 유지되면, 공격/방어 다이스 결과값 전체가 +1 된다 (상한: 각 다이스 면 개수).",
 		"character_ids": ["novice", "shieldbearer", "enchantress"],
@@ -1245,6 +1249,7 @@ const STARTING_SKILLS: Array[Dictionary] = [
 	},
 	{
 		"id": "start_hoard",
+		"summary": "눈금 5개+: 공격 +1",
 		"name": "수집가",
 		"description": "보유한 눈금 인벤토리가 5개 이상이면, 공격 다이스 결과값 전체가 +1 된다 (상한: 각 다이스 면 개수).",
 		# N-5(a): 곡예사 제외(위 start_aggro 주석 참고).
@@ -1258,6 +1263,7 @@ const STARTING_SKILLS: Array[Dictionary] = [
 	},
 	{
 		"id": "start_ironclad",
+		"summary": "철제 보유: 방어 +1",
 		"name": "강철 방비",
 		"description": "철제 재질(D12/D20) 다이스를 1개 이상 보유하면, 방어 다이스 결과값 전체가 +1 된다 (상한: 각 다이스 면 개수).",
 		"character_ids": ["guardian"],
@@ -1270,6 +1276,7 @@ const STARTING_SKILLS: Array[Dictionary] = [
 	},
 	{
 		"id": "start_vanguard",
+		"summary": "첫 공격턴 +2",
 		"name": "선제",
 		"description": "전투의 첫 공격턴 한 번만, 공격 다이스 결과값 전체가 +2 된다 (상한: 각 다이스 면 개수).",
 		"character_ids": ["berserker"],
@@ -1282,6 +1289,7 @@ const STARTING_SKILLS: Array[Dictionary] = [
 	},
 	{
 		"id": "start_bulwark",
+		"summary": "첫 방어턴 +2",
 		"name": "대비",
 		"description": "전투의 첫 방어턴 한 번만, 방어 다이스 결과값 전체가 +2 된다 (상한: 각 다이스 면 개수).",
 		"character_ids": ["guardian"],
@@ -1294,6 +1302,7 @@ const STARTING_SKILLS: Array[Dictionary] = [
 	},
 	{
 		"id": "start_wealth",
+		"summary": "골드 30당 공격 +1",
 		"name": "황금손",
 		"description": "보유한 골드 30마다 공격 다이스 결과값 전체가 +1 된다 (최대 +2, 상한: 각 다이스 면 개수).",
 		"character_ids": ["novice"],
@@ -1306,6 +1315,7 @@ const STARTING_SKILLS: Array[Dictionary] = [
 	},
 	{
 		"id": "start_overflow",
+		"summary": "가득 찬 주머니 +1",
 		"name": "과적",
 		"description": "공격/방어 주머니 중 다이스 개수가 최대(6개)로 꽉 찬 쪽은 결과값 전체가 +1 된다 (두 쪽 다 꽉 차면 둘 다, 상한: 각 다이스 면 개수).",
 		"character_ids": ["explosive"],
@@ -1318,6 +1328,7 @@ const STARTING_SKILLS: Array[Dictionary] = [
 	},
 	{
 		"id": "start_second_wind",
+		"summary": "HP 절반↓: 방어 +1",
 		"name": "오뚝이",
 		"description": "전투 중 플레이어 HP가 최대 HP의 절반 이하이면, 방어 다이스 결과값 전체가 +1 된다 (상한: 각 다이스 면 개수).",
 		"character_ids": ["shieldbearer"],
@@ -1330,6 +1341,7 @@ const STARTING_SKILLS: Array[Dictionary] = [
 	},
 	{
 		"id": "start_gambler",
+		"summary": "위험 판정 DC -1",
 		"name": "승부사",
 		"description": "특수 이벤트 '위험을 감수하기'의 판정 DC가 1 낮아진다 (최저 DC 2).",
 		"character_ids": ["enchantress"],
@@ -1346,6 +1358,7 @@ const STARTING_SKILLS: Array[Dictionary] = [
 	# starting_skills_for_character() 주석 참고).
 	{
 		"id": "start_sleight",
+		"summary": "위험 판정 DC -1",
 		"name": "눈속임",
 		"description": "특수 이벤트 '위험을 감수하기'의 판정 DC가 1 낮아진다 (최저 DC 2).",
 		# "승부사"(start_gambler, 매혹사 전용)와 효과는 같지만 INBOX.md 지시대로
@@ -1360,6 +1373,7 @@ const STARTING_SKILLS: Array[Dictionary] = [
 	},
 	{
 		"id": "start_fortune",
+		"summary": "위험 성공: 골드+",
 		"name": "한탕",
 		"description": "특수 이벤트 '위험을 감수하기'에서 성공하면 골드를 추가로 얻는다.",
 		"character_ids": ["juggler"],
@@ -1371,6 +1385,7 @@ const STARTING_SKILLS: Array[Dictionary] = [
 	},
 	{
 		"id": "start_diverse",
+		"summary": "면 3종+: 전체 +1",
 		"name": "잡화점",
 		"description": "공격+방어 다이스 중 서로 다른 면 개수의 종류가 3종 이상이면, 공격/방어 다이스 결과값 전체가 +1 된다 (상한: 각 다이스 면 개수).",
 		# N-5(a): 곡예사가 유지하는 유일한 "전투 보조" 시작 스킬(슬롯2) — 눈속임/한탕과
@@ -1396,6 +1411,7 @@ const STARTING_SKILLS: Array[Dictionary] = [
 	# 결과가 같음).
 	{
 		"id": "start_vanguard",
+		"summary": "첫 공격턴 +2",
 		"name": "선제",
 		"description": "전투의 첫 공격턴 한 번만, 공격 다이스 결과값 전체가 +2 된다 (상한: 각 다이스 면 개수).",
 		"character_ids": ["pirate"],
@@ -1408,6 +1424,7 @@ const STARTING_SKILLS: Array[Dictionary] = [
 	},
 	{
 		"id": "start_wealth",
+		"summary": "골드 30당 공격 +1",
 		"name": "황금손",
 		"description": "보유한 골드 30마다 공격 다이스 결과값 전체가 +1 된다 (최대 +2, 상한: 각 다이스 면 개수).",
 		"character_ids": ["pirate"],
@@ -1420,6 +1437,7 @@ const STARTING_SKILLS: Array[Dictionary] = [
 	},
 	{
 		"id": "start_hoard",
+		"summary": "눈금 5개+: 공격 +1",
 		"name": "수집가",
 		"description": "보유한 눈금 인벤토리가 5개 이상이면, 공격 다이스 결과값 전체가 +1 된다 (상한: 각 다이스 면 개수).",
 		"character_ids": ["pirate"],
