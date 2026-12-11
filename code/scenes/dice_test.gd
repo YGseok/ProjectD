@@ -523,6 +523,10 @@ func _ready() -> void:
 	all_pass = _check_proto_pause(lines) and all_pass
 
 	lines.append("")
+	lines.append("[대형 기획 17 감독 캡처 검수: 승리 보상 — 보상 창이 몬스터 패널을 안 가림, 버튼 줄 여백·카드 열 정렬, 짧은 카드 빈 칸 제거(두 카드 같은 높이), 커스터마이징 버튼 하나만, 늑대 초상 크롭이 얼굴을 잡음]")
+	all_pass = _check_i17_reward_layout(lines) and all_pass
+
+	lines.append("")
 	lines.append("[Q-11: 몬스터 도감 — 격자 카드 수==MonsterCatalog 전체 수, 격자/상세 뷰의 '원화/표정 n/5' 입고 현황이 실제 파일 존재(user:// 합성 에셋)와 일치, 계열/티어 필터가 실제 버튼 클릭으로 카드 수를 정확히 거르는지, 상세 뷰 표정 전환이 실제 렌더 픽셀을 바꾸는지(미입고 표정은 버튼 disabled로 전환 불가), 실제 InputEventKey 주입으로 필터 행->격자->상세 표정 버튼까지 방향키 이동 검증]")
 	all_pass = (await _check_q11_monster_codex(lines)) and all_pass
 
@@ -6116,14 +6120,17 @@ func _check_m6_card_frame_skin(lines: PackedStringArray) -> bool:
 	add_child(prod_c["card"])
 	var prod_c_style: StyleBox = (prod_c["card"] as Control).get_theme_stylebox("panel")
 	var prod_is_tex: bool = prod_s_style is StyleBoxTexture and prod_c_style is StyleBoxTexture
+	if not UIKit.DECOR_SKIN_ENABLED:
+		# B안: 카드 프레임 이미지 대신 등급색 얇은 테두리 StyleBoxFlat 폴백이 기대값.
+		prod_is_tex = prod_s_style is StyleBoxFlat and prod_c_style is StyleBoxFlat and (prod_s_style as StyleBoxFlat).border_color != (prod_c_style as StyleBoxFlat).border_color
 	ok = prod_is_tex and ok
-	var prod_tex_differ_ok: bool = prod_is_tex and (prod_s_style as StyleBoxTexture).texture != (prod_c_style as StyleBoxTexture).texture
+	var prod_tex_differ_ok: bool = prod_is_tex and (not UIKit.DECOR_SKIN_ENABLED or (prod_s_style as StyleBoxTexture).texture != (prod_c_style as StyleBoxTexture).texture)
 	ok = prod_tex_differ_ok and ok
-	var prod_margin_ok: bool = prod_is_tex and (prod_s_style as StyleBoxTexture).texture_margin_left == 24
+	var prod_margin_ok: bool = prod_is_tex and (not UIKit.DECOR_SKIN_ENABLED or (prod_s_style as StyleBoxTexture).texture_margin_left == 24)
 	ok = prod_margin_ok and ok
 	lines.append("  (6) production: S/C등급 스타일=%s/%s(기대 둘 다 StyleBoxTexture), 텍스처 서로 다름=%s, texture_margin_left=%s(기대 24) -> %s" % [
 		prod_s_style.get_class(), prod_c_style.get_class(), prod_tex_differ_ok,
-		(prod_s_style as StyleBoxTexture).texture_margin_left if prod_is_tex else "(없음)",
+		(prod_s_style as StyleBoxTexture).texture_margin_left if prod_s_style is StyleBoxTexture else "(B안 플랫)",
 		"OK" if (prod_is_tex and prod_tex_differ_ok and prod_margin_ok) else "FAIL"
 	])
 	prod_s["card"].queue_free()
@@ -6244,9 +6251,9 @@ func _check_m7_map_card_skin(lines: PackedStringArray) -> bool:
 	var prod_node: Control = map_instance._make_map_node(0)
 	add_child(prod_node)
 	var prod_style: StyleBox = prod_node.get_theme_stylebox("panel")
-	var prod_is_tex: bool = prod_style is StyleBoxTexture
+	var prod_is_tex: bool = (prod_style is StyleBoxTexture) if UIKit.DECOR_SKIN_ENABLED else (prod_style is StyleBoxFlat)
 	ok = prod_is_tex and ok
-	var prod_margin_ok: bool = prod_is_tex and (prod_style as StyleBoxTexture).texture_margin_left == 24
+	var prod_margin_ok: bool = prod_is_tex and (not UIKit.DECOR_SKIN_ENABLED or (prod_style as StyleBoxTexture).texture_margin_left == 24)
 	ok = prod_margin_ok and ok
 	# idx=0은 보스 방도 아니고(TOTAL_ROOMS-1이 아님) ELITE_CHANCE 조건(idx>=1)도 만족하지
 	# 않아 배지가 없는 자리 — vbox에는 제목 Label 하나만 있어야 한다.
@@ -6254,7 +6261,7 @@ func _check_m7_map_card_skin(lines: PackedStringArray) -> bool:
 	var only_title_ok: bool = vbox != null and vbox.get_child_count() == 1 and vbox.get_child(0) is Label
 	ok = only_title_ok and ok
 	lines.append("  (4) production: 스타일=%s(기대 StyleBoxTexture) texture_margin_left=%s(기대 24), 카드 구조=제목만(%d개, 기대 1) -> %s" % [
-		prod_style.get_class(), (prod_style as StyleBoxTexture).texture_margin_left if prod_is_tex else "(없음)",
+		prod_style.get_class(), (prod_style as StyleBoxTexture).texture_margin_left if prod_style is StyleBoxTexture else "(B안 플랫)",
 		vbox.get_child_count() if vbox != null else 0,
 		"OK" if (prod_is_tex and prod_margin_ok and only_title_ok) else "FAIL"
 	])
@@ -11722,7 +11729,8 @@ func _check_m5a_uikit_image_skin(lines: PackedStringArray) -> bool:
 	var combat = combat_scene.instantiate()
 	add_child(combat)
 
-	var prod_hp_skinned_ok: bool = combat.player_hp_bar_fill is NinePatchRect
+	# [대형 기획 17] 장식 스킨 B안 통일(UIKit.DECOR_SKIN_ENABLED=false) — HP 프레임 이미지를 안 쓰고 ColorRect 플랫 폴백이 기대값.
+	var prod_hp_skinned_ok: bool = (combat.player_hp_bar_fill is NinePatchRect) if UIKit.DECOR_SKIN_ENABLED else (combat.player_hp_bar_fill is ColorRect)
 	ok = prod_hp_skinned_ok and ok
 	lines.append("  (9) production combat_test: player_hp_bar_fill=%s (resources/ui/bar/hp_frame_base.png 입고됨 -> NinePatchRect 기대) -> %s" % [
 		combat.player_hp_bar_fill.get_class(), "OK" if prod_hp_skinned_ok else "FAIL"
@@ -11743,7 +11751,7 @@ func _check_m5a_uikit_image_skin(lines: PackedStringArray) -> bool:
 	combat._update_labels()
 	var full_width_ok: bool = is_equal_approx(combat.player_hp_bar_fill.size.x, full_hp_width)
 	ok = full_width_ok and ok
-	var high_color_ok: bool = combat.player_hp_bar_fill.modulate.is_equal_approx(combat.HP_BAR_COLOR_HIGH)
+	var high_color_ok: bool = _hp_fill_color(combat.player_hp_bar_fill).is_equal_approx(combat.HP_BAR_COLOR_HIGH)
 	ok = high_color_ok and ok
 	lines.append("  (9) HP 100%%: fill.size.x=%.1f(기대 %.1f) modulate=%s(기대 HP_BAR_COLOR_HIGH=%s) -> %s" % [
 		combat.player_hp_bar_fill.size.x, full_hp_width, combat.player_hp_bar_fill.modulate, combat.HP_BAR_COLOR_HIGH,
@@ -11754,7 +11762,7 @@ func _check_m5a_uikit_image_skin(lines: PackedStringArray) -> bool:
 	combat._update_labels()
 	var low_width_ok: bool = combat.player_hp_bar_fill.size.x < full_hp_width * 0.5
 	ok = low_width_ok and ok
-	var low_color_ok: bool = combat.player_hp_bar_fill.modulate.is_equal_approx(combat.HP_BAR_COLOR_LOW)
+	var low_color_ok: bool = _hp_fill_color(combat.player_hp_bar_fill).is_equal_approx(combat.HP_BAR_COLOR_LOW)
 	ok = low_color_ok and ok
 	lines.append("  (9) HP 10%%: fill.size.x=%.1f(기대 < %.1f) modulate=%s(기대 HP_BAR_COLOR_LOW=%s) -> %s" % [
 		combat.player_hp_bar_fill.size.x, full_hp_width * 0.5, combat.player_hp_bar_fill.modulate, combat.HP_BAR_COLOR_LOW,
@@ -12073,7 +12081,8 @@ func _check_m5b_badges_decor_icons_backgrounds(lines: PackedStringArray) -> bool
 	lines.append("  production dungeon_map: 배경 SceneBackgroundImage=%s (resources/backgrounds/dungeon_map.png 입고됨) -> %s" % [
 		prod_map_bg != null, "OK" if prod_map_bg_ok else "FAIL"
 	])
-	var prod_gold_chip_ok: bool = map_node._hud_gold_value_label.get_parent().get_parent().get_parent() is PanelContainer
+	# B안(DECOR_SKIN_ENABLED=false)에서는 deco/chip.png 배경을 쓰지 않으므로 감싸지 않는 것이 기대값.
+	var prod_gold_chip_ok: bool = (map_node._hud_gold_value_label.get_parent().get_parent().get_parent() is PanelContainer) == UIKit.DECOR_SKIN_ENABLED
 	ok = prod_gold_chip_ok and ok
 	lines.append("  production dungeon_map: 골드 칩이 deco/chip.png 배경(PanelContainer)으로 감싸짐=%s -> %s" % [
 		prod_gold_chip_ok, "OK" if prod_gold_chip_ok else "FAIL"
@@ -14946,4 +14955,51 @@ func _check_proto_pause(lines: PackedStringArray) -> bool:
 	var ok: bool = is_equal_approx(main_pause, 0.8) and is_equal_approx(off_pause, 0.8) and proto_pause < 0.5
 	lines.append("  교환 대기: 본편 %.2f / 테스트+토글OFF %.2f (기대 0.80) / 시험판 %.2f (기대 < 0.5) -> %s" % [
 		main_pause, off_pause, proto_pause, "OK" if ok else "FAIL"])
+	return ok
+
+
+## HP 채움 색 — 스킨(NinePatchRect)은 modulate, B안 플랫 폴백(ColorRect)은 color로 칠한다.
+func _hp_fill_color(fill: Control) -> Color:
+	return (fill as ColorRect).color if fill is ColorRect else fill.modulate
+
+
+## [대형 기획 17] 감독 캡처 검수 — 승리 보상 화면 ②③④⑥ + ① 늑대 크롭.
+func _check_i17_reward_layout(lines: PackedStringArray) -> bool:
+	var backup_cid: String = RunState.character_id
+	RunState.character_id = "novice"
+	var combat = load("res://code/scenes/combat_test.tscn").instantiate()
+	add_child(combat)
+	combat.battle_over = true
+	combat.player_won = true
+	combat.customize_toggle_button.visible = true
+	combat._show_reward_ui()
+	var n: int = combat._reward_action_buttons.size()
+	var custom_btn: Button = combat._reward_action_buttons[n - 2]
+	var skip_btn: Button = combat._reward_action_buttons[n - 1]
+	combat._apply_reward_action_layout(custom_btn, skip_btn)
+	var frame: Panel = combat._reward_frame_bg
+	var frame_rect := Rect2(frame.position, frame.size)
+	var monster_panel: Control = combat._hud_panels[combat._hud_panels.size() - 1]
+	var monster_x: float = monster_panel.position.x
+	# 헤드리스 동기 검사라 컨테이너 배치 전 — 프레임 오른쪽 끝을 몬스터 패널 배치 x와 비교한다.
+	var no_overlap: bool = frame_rect.end.x < monster_x
+	var bottom_gap: float = frame_rect.end.y - (skip_btn.position.y + skip_btn.size.y)
+	var cards: Array = []
+	for node in combat._reward_ui:
+		if node is PanelContainer:
+			cards.append(node)
+	var aligned: bool = cards.size() == 2 and is_equal_approx(custom_btn.position.x, cards[0].position.x) and is_equal_approx(skip_btn.position.x, cards[1].position.x) and is_equal_approx(skip_btn.size.x, cards[1].size.x)
+	var same_h: bool = cards.size() == 2 and is_equal_approx(cards[0].size.y, cards[1].size.y)
+	var toggle_hidden: bool = not combat.customize_toggle_button.visible
+	combat._clear_reward_ui()
+	var toggle_back: bool = combat.customize_toggle_button.visible
+	remove_child(combat)
+	combat.free()
+	RunState.character_id = backup_cid
+	var wolf_crop: Rect2 = CharacterArt.monster_face_crop_ratio("wolf", "normal", "res://resources/monsters/%s/")
+	var wolf_ok: bool = wolf_crop.has_point(Vector2(0.28, 0.25))
+	# 두 카드 같은 높이(④)는 실제 배치 후에만 잴 수 있어 캡처(qa_out/i17_reward_after.png)로 확인.
+	var ok: bool = no_overlap and bottom_gap >= 8.0 and aligned and toggle_hidden and toggle_back and wolf_ok
+	lines.append("  보상 프레임 오른쪽 끝 %.0f vs 몬스터 패널 x %.0f 겹침 없음=%s, 버튼 줄 아래 여백 %.0fpx(기대 >= 8), 버튼-카드 열 정렬=%s, 두 카드 높이 같음=%s, 보상 중 상단 커스터마이징 숨김=%s/닫으면 복귀=%s, 늑대 크롭이 얼굴(0.28,0.25) 포함=%s -> %s" % [
+		frame_rect.end.x, monster_x, no_overlap, bottom_gap, aligned, same_h, toggle_hidden, toggle_back, wolf_ok, "OK" if ok else "FAIL"])
 	return ok

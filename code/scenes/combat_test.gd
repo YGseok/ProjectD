@@ -498,6 +498,17 @@ const REWARD_CARD_HEIGHT := 250.0
 ## 보상 프레임 위쪽에서 카드 시작까지의 거리. 2026-10-28 감독 수정: 65 -> 58로 올려
 ## 카드가 내용으로 길어져도 아래 "커스터마이징"/"건너뛰기" 줄과 겹치지 않게 여유를 둠.
 const REWARD_CARD_TOP_OFFSET := 58.0
+## [대형 기획 17] 감독 캡처 검수(2026-10-28) ② — 보상 프레임 오른쪽 끝이 x=960이라
+## 오른쪽 몬스터 정보 패널(x≈903~)의 아래쪽(설명·특성 줄)을 덮었다. 프레임을 몬스터
+## 패널 왼쪽 끝 앞에서 끝나게 좁히고, 카드 두 장과 아래 버튼 줄을 이 폭 안에서 같은
+## 열로 맞춘다(③ 정렬). dice_test가 실제 몬스터 패널 rect와 겹치지 않는지 잰다.
+const REWARD_FRAME_LEFT := 140.0
+const REWARD_FRAME_RIGHT := 888.0
+const REWARD_INNER_PAD := 20.0
+const REWARD_CARD_GAP := 16.0
+## ③ — 아래 버튼 줄과 프레임 아래 테두리 사이 최소 여백(기존 2px -> 12px).
+const REWARD_ACTION_BOTTOM_PAD := 12.0
+const REWARD_ACTION_HEIGHT := 36.0
 ## 체력 비율에 따라 초록(넉넉) -> 주황(경고) -> 빨강(위험)으로 막대 색이 바뀐다 —
 ## "쪼이는 맛"(위기감)을 색으로도 드러내기 위함.
 const HP_BAR_COLOR_HIGH := Color(0.35, 0.85, 0.35)
@@ -817,6 +828,8 @@ var _reward_items: Array[Dictionary] = []
 ## 함께 담아둔다(카드 자체를 담는 _reward_ui와 별개 — 카드는 PanelContainer라 그 안의
 ## 실제 클릭 대상은 button_row의 자식 Button들이므로).
 var _reward_action_buttons: Array[Button] = []
+## 보상 프레임 배경 Panel — _layout_reward_action_row()가 카드 실제 높이에 맞춰 줄인다.
+var _reward_frame_bg: Panel = null
 var _shortcut_buttons: Array[Button] = []
 
 ## 이번 교환에서 어떤 다이스가 어떤 값을 냈는지 보여주는 칩(ShapeDieChip). 매 교환마다
@@ -3453,10 +3466,10 @@ func _show_reward_ui() -> void:
 	# INBOX.md 피드백(2026-09-09) "덱보기 토글 또는 결과 선택지의 위치를 조정해서 ...
 	# 겹치지 않도록 한다" — 덱 패널(DeckPanel, x=980~1240)이 결과 화면 도중 다시
 	# 열리더라도 겹치지 않도록, 보상 카드 영역을 x=980 앞(140~960)에서 끝나게 좁힌다.
-	var card_width := 380.0
+	var card_width := _reward_card_width()
 	var card_height := REWARD_CARD_HEIGHT
 	var card_y := REWARD_FRAME_TOP + REWARD_CARD_TOP_OFFSET
-	var card_x := [160.0, 560.0]
+	var card_x := _reward_card_xs()
 	# [대형 기획 17] 감독 검수 ①(2026-10-28) — 정예 보상 카드처럼 내용(SkillDiagram/
 	# 레어리티 배지 등)이 붙어 nominal REWARD_CARD_HEIGHT보다 실제로 더 길어지면, 카드
 	# 배경 크기는 고정인데 내용만 넘쳐 아래 "건너뛰기"/"커스터마이징" 버튼과 겹쳐 보이는
@@ -3469,6 +3482,11 @@ func _show_reward_ui() -> void:
 		var card: PanelContainer = built["card"]
 		card.position = Vector2(card_x[i], card_y)
 		card.size = Vector2(card_width, card_height)
+		# [대형 기획 17] ④ — 내용이 짧은 카드("다이스 승급" 등)는 카드 고정 높이 안에서
+		# 빈 칸 늘리개(spacer)가 설명과 버튼 사이를 크게 벌렸다. 보상 카드에서는 늘리개를
+		# 꺼 버튼을 내용 바로 아래에 붙이고, 카드 높이는 _layout_reward_action_row()가
+		# 두 카드 중 긴 내용에 맞춘다(테두리 끝선은 두 카드가 같게).
+		_compact_reward_card(built["vbox"])
 		add_child(card)
 		_reward_ui.append(card)
 
@@ -3512,8 +3530,8 @@ func _show_reward_ui() -> void:
 
 	var custom_btn := Button.new()
 	custom_btn.text = "커스터마이징: 눈금 교환"
-	custom_btn.position = Vector2(160, action_row_y + 10)
-	custom_btn.size = Vector2(340, 36)
+	custom_btn.position = Vector2(card_x[0], action_row_y + 10)
+	custom_btn.size = Vector2(card_width, REWARD_ACTION_HEIGHT)
 	custom_btn.pressed.connect(_open_customize_from_reward)
 	UIKit.style_secondary_button(custom_btn, cid)
 	add_child(custom_btn)
@@ -3522,16 +3540,38 @@ func _show_reward_ui() -> void:
 
 	var skip_btn := Button.new()
 	skip_btn.text = "건너뛰기"
-	skip_btn.position = Vector2(560, action_row_y + 10)
-	skip_btn.size = Vector2(160, 36)
+	skip_btn.position = Vector2(card_x[1], action_row_y + 10)
+	skip_btn.size = Vector2(card_width, REWARD_ACTION_HEIGHT)
 	skip_btn.pressed.connect(_on_reward_skipped)
 	UIKit.style_secondary_button(skip_btn, cid)
 	add_child(skip_btn)
 	_reward_ui.append(skip_btn)
 	_reward_action_buttons.append(skip_btn)
 
+	# [대형 기획 17] ⑥ — "커스터마이징"이 상단 토글과 보상 창 아래 두 곳에 중복으로
+	# 보였다. 보상 창이 떠 있는 동안은 창 안의 버튼 하나만 두고 상단 토글을 숨긴다
+	# (_clear_reward_ui()가 보상 창을 닫을 때 다시 battle_over 기준으로 되돌린다).
+	customize_toggle_button.visible = false
 	_layout_reward_action_row(custom_btn, skip_btn)
 	_rebuild_shortcuts()
+
+
+func _reward_card_width() -> float:
+	var inner := REWARD_FRAME_RIGHT - REWARD_FRAME_LEFT - REWARD_INNER_PAD * 2.0
+	return (inner - REWARD_CARD_GAP) / 2.0
+
+
+func _reward_card_xs() -> Array:
+	var left := REWARD_FRAME_LEFT + REWARD_INNER_PAD
+	return [left, left + _reward_card_width() + REWARD_CARD_GAP]
+
+
+## 보상 카드 vbox 안의 세로 늘리개(ItemCardStyle.build_card()의 spacer)를 꺼서 버튼 줄이
+## 내용 바로 아래에 붙게 한다. 상점·이벤트 카드는 그대로(이 함수는 보상 화면 전용).
+func _compact_reward_card(vbox: VBoxContainer) -> void:
+	for child in vbox.get_children():
+		if child.get_class() == "Control" and (child as Control).size_flags_vertical == Control.SIZE_EXPAND_FILL:
+			(child as Control).size_flags_vertical = Control.SIZE_FILL
 
 
 ## [대형 기획 17] 감독 검수 ①(2026-10-28) — 보상 카드(PanelContainer)는 내용(효과
@@ -3544,13 +3584,32 @@ func _layout_reward_action_row(custom_btn: Button, skip_btn: Button) -> void:
 	await get_tree().process_frame
 	if not is_instance_valid(custom_btn) or not is_instance_valid(skip_btn):
 		return
-	var bottom := REWARD_FRAME_TOP + REWARD_CARD_TOP_OFFSET + REWARD_CARD_HEIGHT
+	_apply_reward_action_layout(custom_btn, skip_btn)
+
+
+## _layout_reward_action_row()의 동기 본체 — dice_test가 프레임 대기 없이 직접 부른다.
+func _apply_reward_action_layout(custom_btn: Button, skip_btn: Button) -> void:
+	var card_y := REWARD_FRAME_TOP + REWARD_CARD_TOP_OFFSET
+	# 버튼 줄과 아래 여백까지 프레임(REWARD_FRAME_BOTTOM) 안에 들어가는 카드 최대 높이.
+	var max_h := REWARD_FRAME_BOTTOM - REWARD_ACTION_BOTTOM_PAD - REWARD_ACTION_HEIGHT - 10.0 - card_y
+	var cards: Array[PanelContainer] = []
+	var content_h := 0.0
 	for node in _reward_ui:
 		if node is PanelContainer and is_instance_valid(node):
-			bottom = max(bottom, (node as PanelContainer).position.y + (node as PanelContainer).size.y)
-	var row_y: float = min(bottom + 10.0, REWARD_FRAME_BOTTOM - 36.0 - 4.0)
+			var card := node as PanelContainer
+			cards.append(card)
+			content_h = max(content_h, card.get_combined_minimum_size().y)
+	var card_h: float = min(max(content_h, 120.0), max_h)
+	var bottom := card_y + card_h
+	for card in cards:
+		card.size = Vector2(card.size.x, card_h)
+		bottom = max(bottom, card.position.y + card.size.y)
+	var row_y: float = bottom + 10.0
 	custom_btn.position.y = row_y
 	skip_btn.position.y = row_y
+	# 프레임 배경을 버튼 줄 아래 여백까지로 줄여 빈 띠가 남지 않게 한다.
+	if is_instance_valid(_reward_frame_bg):
+		_reward_frame_bg.size.y = row_y + REWARD_ACTION_HEIGHT + REWARD_ACTION_BOTTOM_PAD - REWARD_FRAME_TOP
 
 
 ## 공통 배경+제목 프레임을 그린다 (보상 화면의 3단계 — 아이템 선택 / 다이스 선택 /
@@ -3575,32 +3634,38 @@ func _add_reward_frame(title_text: String, height: float = REWARD_FRAME_BOTTOM -
 	bg_style.shadow_size = 8
 	bg_style.shadow_color = Color(0, 0, 0, 0.4)
 	bg.add_theme_stylebox_override("panel", bg_style)
-	bg.position = Vector2(140, REWARD_FRAME_TOP)
-	bg.size = Vector2(820, height)
+	bg.position = Vector2(REWARD_FRAME_LEFT, REWARD_FRAME_TOP)
+	bg.size = Vector2(REWARD_FRAME_RIGHT - REWARD_FRAME_LEFT, height)
 	add_child(bg)
 	_reward_ui.append(bg)
+	_reward_frame_bg = bg
 
 	var title := Label.new()
 	title.text = title_text
-	title.position = Vector2(170, REWARD_FRAME_TOP + 20.0)
-	title.size = Vector2(760, 30)
+	title.position = Vector2(REWARD_FRAME_LEFT + 30.0, REWARD_FRAME_TOP + 20.0)
+	title.size = Vector2(REWARD_FRAME_RIGHT - REWARD_FRAME_LEFT - 60.0, 30)
 	CharacterTheme.apply_label(title, cid, true)
 	add_child(title)
 	_reward_ui.append(title)
 
 	var divider := ColorRect.new()
 	divider.color = Color(palette["primary"].r, palette["primary"].g, palette["primary"].b, 0.35)
-	divider.position = Vector2(170, REWARD_FRAME_TOP + 50.0)
-	divider.size = Vector2(760, 1)
+	divider.position = Vector2(REWARD_FRAME_LEFT + 30.0, REWARD_FRAME_TOP + 50.0)
+	divider.size = Vector2(REWARD_FRAME_RIGHT - REWARD_FRAME_LEFT - 60.0, 1)
 	add_child(divider)
 	_reward_ui.append(divider)
 
 
 func _clear_reward_ui() -> void:
+	var had_reward_ui := not _reward_ui.is_empty()
 	for node in _reward_ui:
 		node.queue_free()
 	_reward_ui.clear()
 	_reward_action_buttons.clear()
+	_reward_frame_bg = null
+	# ⑥ — 보상 창이 닫히면 상단 커스터마이징 토글을 다시 전투 종료 기준으로 되돌린다.
+	if had_reward_ui and is_instance_valid(customize_toggle_button):
+		customize_toggle_button.visible = battle_over and player_won
 
 
 ## shop.gd/event.gd(이터레이션 45)와 같은 이유의 이중 실행 가드. _clear_reward_ui()가

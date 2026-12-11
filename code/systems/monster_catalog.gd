@@ -146,6 +146,7 @@ const MONSTERS := [
 		"id": "wolf", "name": "늑대", "family": "beast", "tier": "normal",
 		"color": Color(0.45, 0.45, 0.5), "skills": [{"id": "pounce", "amount": 3}], "hp_mult": 1.0,
 		"personality": "싸움이 시작되는 순간 가장 거칠게 달려드는 늑대",
+		"face_crop": Rect2(0.04, 0.11, 0.48, 0.48),  # [대형 기획 17] ①: 큰 꼬리에 자동 감지가 끌려가 꼬리만 잡힘 — 얼굴 중심 x≈0.28,y≈0.25 + 주사위·앞발 포함
 	},
 	{
 		"id": "mad_dog", "name": "광견", "family": "beast", "tier": "normal",

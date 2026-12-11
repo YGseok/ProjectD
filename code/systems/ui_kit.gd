@@ -41,6 +41,28 @@ const SECONDARY_BUTTON_HEIGHT := 46.0
 static var BUTTON_SKIN_ENABLED: bool = false
 const NO_BUTTON_SKIN_DIR := "res://__b_flat_no_button_skin__/"
 
+## [대형 기획 17] 감독 캡처 검수(2026-10-28) "한 화면에 장식 스타일이 섞임" — 버튼만
+## B안으로 바뀌고 패널·HP 바 프레임·턴/라운드 배지·제목 장식·구분선은 여전히 금속 장식
+## 이미지 스킨이라 전투 기록(플랫)과 섞여 보였다. 같은 B안 결정을 장식 스킨 전체에 적용하는
+## 스위치. false면 운영 경로(SKIN_BASE_DIR)의 장식 이미지(panel/, bar/hp_frame*, deco/,
+## badge/의 turn·round 등)를 "없음"으로 취급해 각 팩토리가 이미 갖고 있는 얇은 테두리
+## 플랫 폴백을 쓰게 한다. 정보 이미지(icon/, badge/tier_*, badge/codex_*, bar/hp_fill)는
+## 그대로 쓴다. 테스트가 넘기는 임시 base_dir은 영향받지 않는다(BUTTON_SKIN_ENABLED와 같은
+## 계약). 되돌릴 땐 true로.
+static var DECOR_SKIN_ENABLED: bool = false
+
+
+## path가 B안 스위치로 꺼진 장식 이미지인지. 운영 경로만 대상.
+static func is_decor_skin_disabled(path: String) -> bool:
+	if DECOR_SKIN_ENABLED or not path.begins_with(SKIN_BASE_DIR):
+		return false
+	var rel := path.substr(SKIN_BASE_DIR.length())
+	if rel.begins_with("panel/") or rel.begins_with("deco/") or rel.begins_with("bar/hp_frame"):
+		return true
+	if rel.begins_with("badge/") and not rel.begins_with("badge/tier_") and not rel.begins_with("badge/codex"):
+		return true
+	return false
+
 ## 운영 경로. 테스트는 `base_dir` 매개변수로 user:// 임시 경로를 주입해 resources/를
 ## 건드리지 않고 "없음→있음→없음" 전환을 검증한다(skill_icon.gd의
 ## external_art_base_dir와 같은 패턴).
@@ -116,6 +138,8 @@ static func draw_icon_keep_aspect(ci: CanvasItem, tex: Texture2D, slot: Rect2) -
 ## ---------------------------------------------------------------------------
 
 static func _load_skin_image(path: String) -> Image:
+	if is_decor_skin_disabled(path):
+		return null
 	if not FileAccess.file_exists(path):
 		return null
 	var img := Image.new()
